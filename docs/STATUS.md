@@ -1,6 +1,6 @@
 # TrustNet AI: status (single source of truth)
 
-Last updated: 2026-10-20 (canvas sizing fix follow-up). Demonstration software with synthetic data. A green test suite is not proof of real-world detection accuracy or production readiness.
+Last updated: 2026-12-11 (frontend dependency audit remediation). Demonstration software with synthetic data. A green test suite is not proof of real-world detection accuracy or production readiness.
 
 This file replaces FINAL_STATUS, HANDOFF_STATUS, PROJECT_MANIFEST, PHASE_COMPLETION, REMAINING_RELEASE_GATES and VERIFICATION_REPORT. Evidence labels:
 
@@ -136,3 +136,9 @@ bash scripts/verify_all.sh      # prints PASS or FAIL per step, writes verificat
 
 - The Control Room login submits the existing `POST /api/auth/login` payload with the browser fingerprint and `fingerprint_id`; successful login is followed by `GET /api/mfa/totp/status`. Confirmed TOTP accounts must verify through `POST /api/mfa/totp/verify` before the React route changes to `/overview`; accounts without enrollment proceed directly. Existing API messages are shown, structured detail objects are unwrapped, and backend-unavailable errors include the configured API address and startup hint. Auth/session behavior remains owned by `mlBackendService` and the backend.
 - Verified manually in the local browser: `sumukh` / `sumukh@123` logged in against the running local FastAPI service and reached `/overview`; current demo account has no enrolled TOTP. Frontend checks after this change: TypeScript passed; lint 0 errors / 11 warnings; Vitest 13 passed; production build passed. TOTP-enrolled login was not tested against a live account.
+
+## Frontend dependency audit remediation (2026-12-11)
+
+- Updated the npm lockfile and vulnerable package ranges: React Router 7.18.7, Vite 6.4.6 and Vitest 4.1.12. Removed the unused direct Zod dependency (no source imports).
+- Run here: `npm ci && npm audit --audit-level=high` passed. Two moderate `postcss-selector-parser` findings remain below the workflow's high-severity threshold.
+- Frontend checks after the dependency updates: `npm run build` passed; `npm run lint` passed with 0 errors and 1 warning. `npm test` reported 53 passing and 3 failing tests because `incidentReplay.test.tsx` does not mock `mlBackendService.getMobileAttackerLink`. `npx tsc -p tsconfig.app.json --noEmit` still reports existing data-shape/type errors in `demoFallback.ts`, `securityStore.tsx` and test fixtures.
