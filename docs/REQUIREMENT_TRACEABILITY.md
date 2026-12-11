@@ -54,11 +54,11 @@ Source of requirements: `TrustNet_AI_Software_Build_Guide.pdf` (53 features). St
 | F-48 | Scenario engine behind Simulate Attack | demo_scenarios.py, attack_chain.py | PASS | test_demo_scenarios, test_demo_replay | - |
 | F-49 | Trusted and rogue client tool | backend/client.py, simulate_attack.py | PARTIAL | none | Not run end to end here |
 | F-50 | Evaluation vs rule-only baseline | backend/evaluate_synthetic.py, docs/SYNTHETIC_EVALUATION.json | PASS | EXECUTED: test_evaluation_core re-runs the script and matches the committed report exactly; report is labelled synthetic and contains rules_only_baseline and isolation_forest | Synthetic data only. Honest finding: the rules-only baseline (F1 0.9934) scores slightly higher than Isolation Forest (F1 0.9804) on this synthetic set, so no ML advantage is demonstrated |
-| F-51 | Automated tests (API and ML) | backend/test_*.py, src/test | PASS | 214 backend tests + 9 Vitest tests passing (see verification-report.txt) | ESLint still failing |
+| F-51 | Automated tests (API and ML) | backend/test_*.py, src/test | PASS | 272 backend tests (prior external audit); 56 Vitest tests passing (run here 2026-12-11) | Backend suite not rerun here; frontend lint has 1 warning |
 | F-52 | Docker Compose, .env.example, README, API docs | docker-compose.yml, .env.example, README.md | PARTIAL | files present | Docker build not run (BLOCKED: no Docker in sandbox) |
 | F-53 | LSTM Autoencoder (listed Available) | AdminPanel.tsx label | PASS | UI states LSTM is planned and not active | Not implemented; correctly labelled Planned |
 
-Totals (statuses as written above): PASS 20, PARTIAL 33, FAIL 0 (of 53). Row-level statuses were last re-derived from test names in earlier sessions; the audited 2026-10-19 baseline (272 backend and 12 frontend tests passing, per the owner) supports the PASS rows but was not re-run in the session that edited this file. F-51 count is stale: it now reads 272 backend and 12 frontend tests (audited), lint still failing (63 errors).
+Totals (statuses as written above): PASS 20, PARTIAL 33, FAIL 0 (of 53). Row-level statuses were last re-derived from test names in earlier sessions; the audited 2026-10-19 baseline (272 backend and 12 frontend tests passing, per the owner) supports the PASS rows but was not re-run in the session that edited this file. Current frontend checks run here on 2026-12-11: 56 Vitest tests passed and lint completed with 0 errors and 1 warning; the backend suite was not rerun.
 
 Rows F-13, F-14, F-15, F-33 and F-49 have no automated test; they are the first candidates for Prompts 2 and 5. Each PARTIAL row names the missing evidence in its Limitation column. Percentages are deliberately not stated here.
 

@@ -6,8 +6,6 @@ import AttackerSimulatorPage from "@/pages/AttackerSimulatorPage";
 import IncidentCenterPage from "@/pages/IncidentCenterPage";
 import { mlBackendService, type BackendIncident } from "@/services/mlBackendService";
 
-type DemoScenarioReplay = Awaited<ReturnType<typeof mlBackendService.replayDemoScenario>>;
-
 vi.mock("@/components/Layout", () => ({ Layout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/PageTransition", () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/store/auth-context", () => ({ useAuth: () => ({ hasPermission: () => true }) }));
@@ -16,7 +14,6 @@ vi.mock("@/services/mlBackendService", () => ({
   mlBackendService: {
     getAuthenticationEvents: vi.fn(),
     getDemoAccountStatus: vi.fn(),
-    replayDemoScenario: vi.fn(),
     resetDemo: vi.fn(),
     getIncidents: vi.fn(),
     getIncidentEvents: vi.fn(),
@@ -27,6 +24,7 @@ vi.mock("@/services/mlBackendService", () => ({
     releaseAccountRestriction: vi.fn(),
     getAgentLearning: vi.fn(),
     getAgentAutonomy: vi.fn(),
+    getMobileAttackerLink: vi.fn().mockResolvedValue({ lan_ip: null, mobile_attacker_path: "/mobile-attacker" }),
     onThreatEvent: vi.fn(() => () => {}),
   },
 }));
@@ -43,7 +41,7 @@ const incident: BackendIncident = {
   },
 };
 
-describe("simulated scenario workflow", () => {
+describe("attacker simulator", () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -87,48 +85,32 @@ describe("simulated scenario workflow", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows all scenarios, prevents duplicate submissions, and links to the resulting incident", async () => {
-    let finish!: (value: DemoScenarioReplay) => void;
-    vi.mocked(mlBackendService.replayDemoScenario).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-    await act(async () => root.render(<MemoryRouter><AttackerSimulatorPage /></MemoryRouter>));
-    const radios = container.querySelectorAll<HTMLInputElement>('fieldset[aria-label="Simulated scenario"] input[type="radio"]');
-    expect(radios).toHaveLength(5);
-    const bruteForce = container.querySelector<HTMLInputElement>('fieldset[aria-label="Simulated scenario"] input[value="brute_force"]')!;
-    await act(async () => bruteForce.click());
-    const form = bruteForce.closest("form")!;
-    await act(async () => {
-      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  it("loads the mobile attacker link and authentication activity", async () => {
+    vi.mocked(mlBackendService.getMobileAttackerLink).mockResolvedValue({
+      lan_ip: "192.0.2.50",
+      mobile_attacker_path: "/mobile-attacker",
     });
-    expect(mlBackendService.replayDemoScenario).toHaveBeenCalledOnce();
-    expect(mlBackendService.replayDemoScenario).toHaveBeenCalledWith("brute_force");
-    expect(container.textContent).toContain("Fictional signals only, not live attacks.");
-    expect(bruteForce.disabled).toBe(true);
-    await act(async () => finish({
-      status: "replayed", scenario_id: "brute_force", scenario_title: "Brute force", synthetic_only: true,
-      risk: { score: 64.4, level: "high" }, incident, notice: "Synthetic",
-    }));
-    expect(container.querySelector('a[href="/incidents?incident=INC-TEST"]')?.textContent).toBe("Open incident");
-    expect(bruteForce.disabled).toBe(false);
+    await act(async () => root.render(<MemoryRouter><AttackerSimulatorPage /></MemoryRouter>));
+    await act(async () => { await Promise.resolve(); });
+    expect(container.textContent).toContain("Mobile Attack Simulator");
+    const mobilePortal = container.querySelector('[aria-label="Mobile attacker link"] a');
+    expect(mobilePortal?.textContent).toContain("Open mobile portal");
+    expect(mobilePortal?.getAttribute("href")).toContain("/mobile-attacker");
+    expect(mlBackendService.getAuthenticationEvents).toHaveBeenCalledWith(100);
   });
 
-  it("confirms demo reset in-app and submits it only once while pending", async () => {
+  it("confirms demo reset before submitting and disables the button while pending", async () => {
     let finish!: (value: { status: string; message: string; preserved: string[] }) => void;
     vi.mocked(mlBackendService.resetDemo).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     await act(async () => root.render(<MemoryRouter><AttackerSimulatorPage /></MemoryRouter>));
     const reset = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Reset demo activity")!;
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal("confirm", confirm);
     await act(async () => reset.click());
-    const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(dialog.textContent).toContain("DEMO_MODE");
-    const confirm = Array.from(dialog.querySelectorAll("button")).find((button) => button.textContent === "Confirm reset")!;
-    await act(async () => {
-      confirm.click();
-      confirm.click();
-    });
+    expect(confirm).toHaveBeenCalledOnce();
     expect(mlBackendService.resetDemo).toHaveBeenCalledOnce();
-    expect(confirm.disabled).toBe(true);
+    expect(reset.disabled).toBe(true);
     await act(async () => finish({ status: "reset", message: "Demo activity reset.", preserved: ["users", "audit_entries"] }));
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(container.textContent).toContain("Demo activity reset.");
   });
 
@@ -186,12 +168,9 @@ describe("simulated scenario workflow", () => {
     });
   });
 
-  it("shows a replay error and enables retry", async () => {
-    vi.mocked(mlBackendService.replayDemoScenario).mockRejectedValue(new Error("Replay unavailable"));
+  it("reports authentication activity failures", async () => {
+    vi.mocked(mlBackendService.getAuthenticationEvents).mockRejectedValue(new Error("Activity unavailable"));
     await act(async () => root.render(<MemoryRouter><AttackerSimulatorPage /></MemoryRouter>));
-    const radio = container.querySelector<HTMLInputElement>('fieldset[aria-label="Simulated scenario"] input[type="radio"]')!;
-    await act(async () => radio.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Replay unavailable");
-    expect(radio.disabled).toBe(false);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Activity unavailable");
   });
 });
