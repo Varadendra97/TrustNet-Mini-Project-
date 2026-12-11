@@ -21,6 +21,7 @@ from models.database import get_db_connection, get_readonly_connection
 from models.device_registry import get_device, register_login_device, reset_devices
 from models.incident_store import get_incident, list_incidents, maybe_create_risk_incident, reset_incidents
 from models.login_detector import reset_all_baselines
+from models.mfa import clear_mfa_state
 from models.network_monitor import reset_network_state
 from models.risk_engine import record_signals, reset_risk_state
 from models.security_auth import create_user, get_user_by_id, issue_access_token, list_users, reset_auth_state
@@ -54,6 +55,7 @@ class AgentPipelineTests(unittest.TestCase):
 
     def setUp(self):
         reset_all_baselines(); reset_devices(); reset_risk_state(); reset_incidents(); reset_network_state()
+        clear_mfa_state()
         reset_agent_state(); notifier.set_transport_override(None)
         main.reset_live_threat()
         # Keep login evidence isolated between tests. The database is shared by this
