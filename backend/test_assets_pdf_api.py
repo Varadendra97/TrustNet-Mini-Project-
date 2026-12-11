@@ -64,16 +64,17 @@ class AssetsAndPdfApiTests(unittest.TestCase):
                                          json={"criticality": 3}).status_code, 404)
 
     def test_criticality_persists_audited_and_changes_risk(self):
-        record_signals("sumukh", behavioral_score=10, anomaly_score=10, classifier_label="benign",
+        risk_user = "asset-criticality-test-user"
+        record_signals(risk_user, behavioral_score=10, anomaly_score=10, classifier_label="benign",
                        classifier_confidence=0, device_id=None, device_trust_status="trusted")
-        persist_security_event({"user_id": "sumukh", "request_path": "/api/protected-assets/asset-people-api",
+        persist_security_event({"user_id": risk_user, "request_path": "/api/protected-assets/asset-people-api",
                                 "http_method": "GET", "status_code": 403, "event_category": "protected_asset_access",
                                 "event_payload": {"asset_id": "asset-people-api", "allowed": False}})
         url = "/api/assets/asset-people-api/criticality"
         self.client.put(url, headers=self.admin, json={"criticality": 1})
-        low = compute_risk("sumukh")["score"]
+        low = compute_risk(risk_user)["score"]
         self.client.put(url, headers=self.admin, json={"criticality": 5})
-        high = compute_risk("sumukh")["score"]
+        high = compute_risk(risk_user)["score"]
         self.assertGreater(high, low)
         listed = {a["asset_id"]: a["criticality"] for a in self.client.get("/api/assets", headers=self.viewer).json()["assets"]}
         self.assertEqual(listed["asset-people-api"], 5)
