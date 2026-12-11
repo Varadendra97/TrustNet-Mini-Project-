@@ -247,6 +247,7 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hasGoodTopology.current = false;
         setState({
           systemRiskScore: 0,
+          highestRiskDetail: null,
           riskOrigin: 'unavailable',
           graphSimulated: false,
           users: [],
@@ -359,6 +360,7 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setLiveThreatPhase('idle');
         setState(prev => ({
           systemRiskScore: 0,
+          highestRiskDetail: null,
           riskOrigin: 'unavailable',
           graphSimulated: false,
           users: [],

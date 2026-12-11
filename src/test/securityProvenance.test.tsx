@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SecurityProvider } from "@/store/securityStore";
 import { useSecurity } from "@/store/security-context";
-import { BackendUnavailableError, mlBackendService, type BackendIncident } from "@/services/mlBackendService";
+import { BackendUnavailableError, mlBackendService, type BackendIncident, type NetworkTopology } from "@/services/mlBackendService";
 import { isSimulatedIncident } from "@/lib/dataProvenance";
 import { Layout } from "@/components/Layout";
 import { MemoryRouter } from "react-router-dom";
@@ -58,7 +58,7 @@ describe("Security data provenance", () => {
       factor: 0.48, contribution: 45.12, phase: 1, order: 0, asset_id: "asset:demo",
       path_contribution: 45.12, is_highest_risk_path: true,
     };
-    const demoTopology = {
+    const demoTopology: NetworkTopology = {
       nodes: [
         { id: "user:demo", label: "Simulated user", type: "user" as const, x: 0, y: 0, compromised: false, propagationRisk: 94, sourceRisk: 94, isSynthetic: true },
         { id: "asset:demo", label: "Demo asset", type: "database" as const, x: 0, y: 0, compromised: false, propagationRisk: 45 },
@@ -144,7 +144,7 @@ describe("Security data provenance", () => {
         propagation: {
           model_version: "risk-propagation-v1",
           parameters: { decay: 0.8, permission_weights: { registered_device: 1, read_policy: 0.6 }, score_range: [0, 100] },
-          paths: [], asset_risks: {}, node_risks: {}, unscored_sources: [],
+          paths: [], asset_risks: {}, node_risks: {}, unscored_sources: [], simulated_overlays: [],
         },
       };
     });
@@ -185,7 +185,8 @@ describe("Security data provenance", () => {
 
   it("does not mistake an individual real login threat score for the highest user risk", async () => {
     await act(async () => root.render(<SecurityProvider><Probe /></SecurityProvider>));
-    const handler = vi.mocked(mlBackendService.onThreatEvent).mock.calls.at(-1)?.[0];
+    const calls = vi.mocked(mlBackendService.onThreatEvent).mock.calls;
+    const handler = calls[calls.length - 1]?.[0];
     expect(handler).toBeDefined();
     await act(async () => handler?.({
       type: "login_threat", active: true, phase: "login", risk_score: 80,
@@ -238,7 +239,7 @@ describe("Security data provenance", () => {
 it("identifies explicitly simulated incidents without mislabelling ordinary incidents", () => {
   const incident: BackendIncident = {
     id: "INC-1", title: "Test", severity: "High", user_id: "u", device_id: null,
-    risk_score: 70, status: "open", created_at: "", updated_at: "",
+    risk_score: 70, status: "open", version: 1, created_at: "", updated_at: "",
     response_action: null, risk_breakdown: {}, evidence: ["Synthetic scenario: test"],
   };
   expect(isSimulatedIncident(incident)).toBe(true);

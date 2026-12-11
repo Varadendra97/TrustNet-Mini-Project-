@@ -9,6 +9,7 @@ export const demoIncidents: BackendIncident[] = initialIncidents.map((incident) 
   device_id: null,
   risk_score: incident.riskScore,
   status: incident.status === "active" ? "open" : incident.status,
+  version: 1,
   created_at: incident.timestamp,
   updated_at: incident.timestamp,
   evidence: [incident.description],
